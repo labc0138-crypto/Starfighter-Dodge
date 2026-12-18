@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Starfighter-Dodge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy: #090d1a;
+      --panel: #11182b;
+      --line: #263958;
+      --cyan: #58c9ff;
+      --gold: #ffd05b;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      color: #fff;
+      background:
+        radial-gradient(circle at 50% 20%, #17213b 0, #090d1a 42%, #050711 100%);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .container {
+      width: min(322px, calc(100vw - 40px));
+    }
+
+    .topbar {
+      height: 41px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel);
+      box-shadow: 0 5px 18px rgba(0, 0, 0, .35);
+    }
+
+    .logo {
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+
+    .stats {
+      display: flex;
+      gap: 13px;
+      text-align: center;
+    }
+
+    .stat-label {
+      color: #96a6c2;
+      font-size: 7px;
+      letter-spacing: .4px;
+    }
+
+    .stat-value {
+      min-width: 20px;
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    #best { color: var(--gold); }
+
+    .game-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 10 / 9;
+      overflow: hidden;
+      border: 2px solid #4dbbdf;
+      border-radius: 9px;
+      background: #050711;
+      box-shadow: 0 0 16px rgba(38, 186, 255, .22), 0 8px 25px rgba(0, 0, 0, .45);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 15px;
+      text-align: center;
+      background: rgba(5, 7, 17, .92);
+      backdrop-filter: blur(2px);
+    }
+
+    .overlay h2 {
+      color: var(--cyan);
+      font-size: 19px;
+      text-shadow: 0 0 12px #50caff;
+    }
+
+    .overlay p {
+      color: #bac9df;
+      font-size: 11px;
+    }
+
+    .overlay button {
+      min-width: 116px;
+      height: 35px;
+      border: 1px solid #48c8ff;
+      border-radius: 5px;
+      color: #67cfff;
+      background: #122d50;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .overlay button:hover { background: #193c64; }
+
+    .hidden { display: none; }
+
+    .controls {
+      display: flex;
+      gap: 7px;
+      margin-top: 7px;
+    }
+
+    .controls button {
+      flex: 1;
+      height: 36px;
+      border: 1px solid #315d91;
+      border-radius: 6px;
+      color: #45baff;
+      background: #111a2c;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .controls button:active,
+    .controls button.pressed { background: #1c4168; }
+
+    .controls .help {
+      flex: .9;
+      color: #c5d7ed;
+      font-size: 9px;
+    }
+
+    .instructions {
+      display: none;
+      margin-top: 8px;
+      padding: 12px;
+      border: 1px solid #315d91;
+      border-radius: 7px;
+      color: #b8cce5;
+      background: var(--panel);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .instructions.show { display: block; }
+
+    @media (max-width: 360px) {
+      body { padding: 10px; }
+      .container { width: calc(100vw - 20px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div class="logo">🚀 STARFIGHTER-DODGE</div>
+      <div class="stats">
+        <div>
+          <div class="stat-label">SCORE</div>
+          <div class="stat-value" id="score">0</div>
+        </div>
+        <div>
+          <div class="stat-label">BEST</div>
+          <div class="stat-value" id="best">0</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="game-box" aria-label="Starfighter Dodge game">
+      <canvas id="game" width="600" height="540"></canvas>
+
+      <div class="overlay" id="startScreen">
+        <h2>STARFIGHTER-DODGE</h2>
+        <p>Dodge meteors. Collect stars. Survive!</p>
+        <button type="button" id="startButton">START GAME</button>
+      </div>
+
+      <div class="overlay hidden" id="gameOver">
+        <h2>GAME OVER!</h2>
+        <p>Your Score: <span id="finalScore">0</span></p>
+        <button type="button" id="restartButton">PLAY AGAIN</button>
+      </div>
+    </section>
+
+    <nav class="controls" aria-label="Game controls">
+      <button type="button" id="left">◀ LEFT</button>
+      <button type="button" id="right">RIGHT ▶</button>
+      <button type="button" class="help" id="helpButton">📘 How It Works</button>
+    </nav>
+
+    <aside class="instructions" id="help">
+      <b style="color:#50caff">HOW TO PLAY</b><br>
+      • Use LEFT and RIGHT to move your spaceship.<br>
+      • Avoid the orange meteors.<br>
+      • Collect yellow stars to earn bonus points.<br>
+      • Every 50 points increases the difficulty.<br>
+      • Use keyboard arrows or A and D keys.
+    </aside>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreText = document.getElementById("score");
+    const bestText = document.getElementById("best");
+    const startScreen = document.getElementById("startScreen");
+    const gameOver = document.getElementById("gameOver");
+    const finalScore = document.getElementById("finalScore");
+
+    let score = 0;
+    let best = Number(localStorage.getItem("starfighterBest")) || 0;
+    let level = 1;
+    let running = false;
+    let animation;
+    const keys = {};
+    let meteors = [];
+    let stars = [];
+    let meteorTimer = 0;
+    let starTimer = 0;
+
+    bestText.textContent = best;
+
+    const player = { x: 275, y: 460, width: 50, height: 50, speed: 7 };
+    const background = Array.from({ length: 65 }, () => ({
+      x: Math.random() * 600,
+      y: Math.random() * 540,
+      size: Math.random() * 2 + 1,
+      alpha: .3 + Math.random() * .7
+    }));
+
+    function drawBackground() {
+      ctx.fillStyle = "#050711";
+      ctx.fillRect(0, 0, 600, 540);
+      ctx.fillStyle = "#fff";
+      background.forEach(star => {
+        ctx.globalAlpha = star.alpha;
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.translate(player.x + 25, player.y + 25);
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = "#00dfff";
+
+      ctx.fillStyle = "#ffdc45";
+      ctx.beginPath();
+      ctx.moveTo(-7, 15);
+      ctx.lineTo(0, 32 + Math.random() * 8);
+      ctx.lineTo(7, 15);
+      ctx.fill();
+
+      ctx.fillStyle = "#42caff";
+      ctx.beginPath();
+      ctx.moveTo(0, -25);
+      ctx.lineTo(19, 18);
+      ctx.lineTo(7, 13);
+      ctx.lineTo(0, 18);
+      ctx.lineTo(-7, 13);
+      ctx.lineTo(-19, 18);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#d8ffff";
+      ctx.beginPath();
+      ctx.ellipse(0, -5, 5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function createMeteor() {
+      meteors.push({
+        x: Math.random() * 560 + 20,
+        y: -30,
+        size: Math.random() * 12 + 25,
+        speed: 2 + level * .45
+      });
+    }
+
+    function drawMeteor(meteor) {
+      ctx.save();
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = "#ff4b16";
+      ctx.fillStyle = "#ff531e";
+      ctx.beginPath();
+      ctx.arc(meteor.x, meteor.y, meteor.size / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ff9b36";
+      ctx.beginPath();
+      ctx.arc(meteor.x - 3, meteor.y - 2, meteor.size / 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function createStar() {
+      stars.push({
+        x: Math.random() * 550 + 15,
+        y: -20,
+        size: 18,
+        speed: 2.5
+      });
+    }
+
+    function drawStar(star) {
+      ctx.save();
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = "#ffe600";
+      ctx.fillStyle = "#ffe600";
+      ctx.font = "25px Arial";
+      ctx.fillText("★", star.x, star.y);
+      ctx.restore();
+    }
+
+    function collision(a, b) {
+      return (
+        a.x < b.x + b.size &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.size &&
+        a.y + a.height > b.y
+      );
+    }
+
+    function update() {
+      if (!running) return;
+      drawBackground();
+
+      if (keys.left) player.x -= player.speed;
+      if (keys.right) player.x += player.speed;
+      player.x = Math.max(0, Math.min(550, player.x));
+
+      meteorTimer++;
+      if (meteorTimer > Math.max(15, 65 - level * 5)) {
+        createMeteor();
+        meteorTimer = 0;
+      }
+
+      starTimer++;
+      if (starTimer > 150) {
+        createStar();
+        starTimer = 0;
+      }
+
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const meteor = meteors[i];
+        meteor.y += meteor.speed;
+        drawMeteor(meteor);
+
+        if (collision(player, {
+          x: meteor.x - meteor.size / 2,
+          y: meteor.y - meteor.size / 2,
+          size: meteor.size
+        })) {
+          endGame();
+          return;
+        }
+
+        if (meteor.y > 560) {
+          meteors.splice(i, 1);
+          score++;
+        }
+      }
+
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const star = stars[i];
+        star.y += star.speed;
+        drawStar(star);
+
+        if (collision(player, {
+          x: star.x - 10,
+          y: star.y - 25,
+          size: 25
+        })) {
+          score += 10;
+          stars.splice(i, 1);
+        } else if (star.y > 560) {
+          stars.splice(i, 1);
+        }
+      }
+
+      level = Math.floor(score / 50) + 1;
+      scoreText.textContent = score;
+      drawPlayer();
+      animation = requestAnimationFrame(update);
+    }
+
+    function startGame() {
+      cancelAnimationFrame(animation);
+      score = 0;
+      level = 1;
+      meteors = [];
+      stars = [];
+      player.x = 275;
+      meteorTimer = 0;
+      starTimer = 0;
+      keys.left = false;
+      keys.right = false;
+      scoreText.textContent = "0";
+      startScreen.classList.add("hidden");
+      gameOver.classList.add("hidden");
+      running = true;
+      update();
+    }
+
+    function endGame() {
+      running = false;
+      cancelAnimationFrame(animation);
+      if (score > best) {
+        best = score;
+        localStorage.setItem("starfighterBest", best);
+        bestText.textContent = best;
+      }
+      finalScore.textContent = score;
+      gameOver.classList.remove("hidden");
+    }
+
+    document.getElementById("startButton").addEventListener("click", startGame);
+    document.getElementById("restartButton").addEventListener("click", startGame);
+
+    document.addEventListener("keydown", event => {
+      const key = event.key.toLowerCase();
+      if (["arrowleft", "arrowright", "a", "d", " "].includes(key)) event.preventDefault();
+      if (key === "arrowleft" || key === "a") keys.left = true;
+      if (key === "arrowright" || key === "d") keys.right = true;
+      if (key === " " && !running) startGame();
+    });
+
+    document.addEventListener("keyup", event => {
+      const key = event.key.toLowerCase();
+      if (key === "arrowleft" || key === "a") keys.left = false;
+      if (key === "arrowright" || key === "d") keys.right = false;
+    });
+
+    function holdButton(id, direction) {
+      const button = document.getElementById(id);
+      button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        keys[direction] = true;
+        button.classList.add("pressed");
+        button.setPointerCapture(event.pointerId);
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(name => {
+        button.addEventListener(name, () => {
+          keys[direction] = false;
+          button.classList.remove("pressed");
+        });
+      });
+    }
+
+    holdButton("left", "left");
+    holdButton("right", "right");
+    document.getElementById("helpButton").addEventListener("click", () => {
+      document.getElementById("help").classList.toggle("show");
+    });
+
+    drawBackground();
+  </script>
+</body>
+</html>
